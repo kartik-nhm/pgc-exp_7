@@ -1,0 +1,110 @@
+Experiment 7 Execution Results - Sat Nov 28 04:01:09 UTC 2026
+==========================================
+NVIDIA RTX 4500 Ada Generation, 582.16, 24570 MiB
+PyTorch: 2.11.0+cu128 | CUDA available: True | Device: NVIDIA RTX 4500 Ada Generation
+
+>>> STEP 1: BASELINE RUN & PROFILING <<<
+GPU       : NVIDIA RTX 4500 Ada Generation
+Mode      : baseline (batch size: 67 MB)
+Batches   : 200
+Total time: 2.357 s
+Per batch : 11.78 ms
+Throughput: 84.9 batches/s
+Checksum  : 4.198830e+09
+
+Trace saved: trace_baseline.json
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                           aten::matmul         0.01%      49.462us         0.30%       1.105ms      36.822us       0.000us         0.00%     163.614ms       5.454ms            30  
+                                               aten::mm         0.19%     705.144us         0.28%       1.055ms      35.173us     163.614ms        44.83%     163.614ms       5.454ms            30  
+void cutlass::Kernel2<cutlass_80_simt_sgemm_256x128_...         0.00%       0.000us         0.00%       0.000us       0.000us     163.614ms        44.83%     163.614ms       5.454ms            30  
+                                               aten::to         0.17%     616.151us        99.06%     367.590ms      18.379ms       0.000us         0.00%      73.132ms       3.657ms            20  
+                                         aten::_to_copy         0.18%     669.447us        98.90%     366.974ms      18.349ms       0.000us         0.00%      73.132ms       3.657ms            20  
+                                            aten::copy_         0.05%     184.382us        98.68%     366.185ms      18.309ms      62.769ms        17.20%      73.132ms       3.657ms            20  
+                       Memcpy HtoD (Pageable -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us      62.715ms        17.18%      62.715ms       6.271ms            10  
+                                             aten::relu         0.02%      87.896us         0.14%     528.984us      17.633us       0.000us         0.00%      45.355ms       1.512ms            30  
+                                        aten::clamp_min         0.06%     225.096us         0.12%     441.088us      14.703us      45.355ms        12.43%      45.355ms       1.512ms            30  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      45.355ms        12.43%      45.355ms       1.512ms            30  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 371.069ms
+Self CUDA time total: 364.987ms
+
+nvidia-smi active avg GPU-Util (63 samples): 39.7%
+
+>>> STEP 4: OPTIMIZED RUN & PROFILING <<<
+GPU       : NVIDIA RTX 4500 Ada Generation
+Mode      : optimized (batch size: 67 MB)
+Batches   : 200
+Total time: 1.520 s
+Per batch : 7.60 ms
+Throughput: 131.6 batches/s
+Checksum  : 4.198830e+09
+
+Trace saved: trace_optimized.json
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                           aten::matmul         0.01%      45.077us         0.73%       2.510ms      83.674us       0.000us         0.00%     137.265ms       4.576ms            30  
+                                               aten::mm         0.14%     480.844us         0.71%       2.465ms      82.171us     137.265ms        33.47%     137.265ms       4.576ms            30  
+void cutlass::Kernel2<cutlass_80_simt_sgemm_256x128_...         0.00%       0.000us         0.00%       0.000us       0.000us     137.265ms        33.47%     137.265ms       4.576ms            30  
+                                            aten::copy_         1.63%       5.632ms         1.89%       6.512ms     310.099us      83.363ms        20.33%      83.363ms       3.970ms            21  
+                         Memcpy HtoD (Pinned -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us      83.287ms        20.31%      83.287ms       8.329ms            10  
+                                             aten::add_         0.04%     132.031us         0.10%     346.777us      11.559us      59.019ms        14.39%      59.019ms       1.967ms            30  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      59.019ms        14.39%      59.019ms       1.967ms            30  
+                                             aten::mul_         0.05%     185.286us         0.13%     443.038us      14.768us      58.029ms        14.15%      58.029ms       1.934ms            30  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      58.029ms        14.15%      58.029ms       1.934ms            30  
+                                             aten::relu         0.02%      65.306us         0.38%       1.313ms      43.771us       0.000us         0.00%      56.881ms       1.896ms            30  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 345.095ms
+Self CUDA time total: 410.092ms
+
+nvidia-smi active avg GPU-Util (46 samples): 42.0%
+
+>>> STEP 5: TRACE ANALYSIS & COMPARISON <<<
+========================================================================
+trace_baseline.json
+========================================================================
+Profiled window            :    368.75 ms
+Kernel busy time           :    302.22 ms
+GPU utilization (busy/span):      82.0 %
+Copy (memcpy) busy time    :     62.77 ms
+Copy overlapped with kernel:      0.00 ms
+Idle gaps > 50 us         :        10 (total 55.40 ms)
+
+Kernels (label rule: GEMM/cuBLAS -> compute-bound, else memory-bound)
+ calls   total ms label          name
+    30     163.61 compute-bound  void cutlass::Kernel2<cutlass_80_simt_sgemm_256x128_8x4_nn_a
+    90     131.31 memory-bound   void at::native::vectorized_elementwise_kernel<4, at::native
+    10       7.29 memory-bound   void at::native::reduce_kernel<512, 1, at::native::ReduceOp<
+
+Memory copies
+ calls   total ms name
+    10      62.71 Memcpy HtoD (Pageable -> Device)
+    10       0.05 Memcpy DtoH (Device -> Pageable)
+
+========================================================================
+trace_optimized.json
+========================================================================
+Profiled window            :    339.93 ms
+Kernel busy time           :    326.73 ms
+GPU utilization (busy/span):      96.1 %
+Copy (memcpy) busy time    :     83.36 ms
+Copy overlapped with kernel:     70.70 ms
+Idle gaps > 50 us         :         8 (total 1.43 ms)
+
+Kernels (label rule: GEMM/cuBLAS -> compute-bound, else memory-bound)
+ calls   total ms label          name
+    90     173.93 memory-bound   void at::native::vectorized_elementwise_kernel<4, at::native
+    30     137.27 compute-bound  void cutlass::Kernel2<cutlass_80_simt_sgemm_256x128_8x4_nn_a
+    10      15.54 memory-bound   void at::native::reduce_kernel<512, 1, at::native::ReduceOp<
+
+Memory copies
+ calls   total ms name
+    10      83.29 Memcpy HtoD (Pinned -> Device)
+    10       0.08 Memcpy DtoH (Device -> Pinned)
+
+SUMMARY
+file                     window ms  util %  overlap ms  gaps
+trace_baseline.json          368.7    82.0         0.0    10
+trace_optimized.json         339.9    96.1        70.7     8

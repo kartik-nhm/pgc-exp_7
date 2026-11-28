@@ -1,0 +1,11 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Manuals and documentation binaries
+*.pdf
+
+# OS artifacts
+.DS_Store
+Thumbs.db
