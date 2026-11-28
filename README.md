@@ -109,7 +109,7 @@ exp-7/
 ├── Screenshot 2026-11-28 093202.png # Terminal screenshot: Step 1 Baseline run & profiler trace
 ├── Screenshot 2026-11-28 093209.png # Terminal screenshot: Step 2 Optimized run & profiler trace
 ├── Screenshot 2026-11-28 093214.png # Terminal screenshot: Step 3 Trace analysis comparison
-└── README.md                     # Comprehensive lab report, analysis, and viva guide
+└── README.md                     # Comprehensive lab report and performance analysis
 ```
 
 ---
@@ -230,36 +230,6 @@ Amdahl's law and hardware pipeline bounds govern the attainable speedup:
 
 ---
 
-## 8. Viva-Voce Questions & Comprehensive Answers
-
-### Q1: Define GPU utilization. Why can `nvidia-smi` show 100% even when the GPU is not fully efficient?
-**Answer:** GPU utilization is the fraction of time over a sampling window during which one or more GPU kernels are actively executing on the Streaming Multiprocessors (SMs). 
-`nvidia-smi` reports utilization based on whether *any* kernel was active during the sample interval (typically 1 second). A program that launches a tiny, single-thread kernel that occupies only 1 warp on 1 SM will register as active utilization in `nvidia-smi`, even though 99% of the GPU's SM compute units and memory bandwidth are completely unutilized. True efficiency requires examining SM active cycles, warp occupancy, and arithmetic throughput via detailed profilers like `torch.profiler` or Nsight Systems.
-
-### Q2: Why is pinned memory faster than pageable memory for host-to-device transfers?
-**Answer:** Standard host memory is pageable: the operating system can migrate pages between physical addresses or swap them to disk. The GPU DMA engine operates directly on physical bus addresses and cannot handle virtual page faults. Therefore, transfers from pageable memory require the NVIDIA driver to first copy data into a hidden pinned staging buffer in RAM before performing the DMA transfer. Pinned memory locks pages into physical RAM permanently, allowing the GPU DMA engine to access host memory directly via bus master DMA, eliminating intermediate buffer copying, reducing CPU overhead, and enabling asynchronous transfers.
-
-### Q3: Why does overlapping copy and compute need two streams, and why are two device buffers needed?
-**Answer:**
-- **Two Streams:** CUDA commands within the same stream are executed strictly in order (FIFO). To execute a memory transfer concurrently with a compute kernel, the operations must be queued in separate, independent streams (`copy_stream` and `compute_stream`) so the GPU can schedule them simultaneously on the independent DMA copy engine and SM execution pipelines.
-- **Two Device Buffers (Double Buffering):** If only one device buffer existed, launching a copy of batch $i+1$ while batch $i$ is computing would overwrite the input data currently being processed by the kernels, causing a data race. Two buffers ensure the compute stream safely reads from buffer $i \pmod 2$ while the copy stream writes into buffer $(i+1) \pmod 2$.
-
-### Q4: Define arithmetic intensity and ridge point. Is a GEMM always compute-bound? What if the matrix is tiny?
-**Answer:**
-- **Arithmetic Intensity (AI):** The ratio of total floating-point operations performed to total bytes transferred to/from device memory: $\text{AI} = \frac{\text{FLOPs}}{\text{Bytes}}$.
-- **Ridge Point:** The hardware threshold defined as $\frac{\text{Peak Compute Performance (FLOP/s)}}{\text{Peak Memory Bandwidth (Bytes/s)}}$. An algorithm with $\text{AI} > \text{Ridge Point}$ is compute-bound; otherwise, it is memory-bound.
-- **Is GEMM always compute-bound?** No. While large GEMMs have $\text{AI} \approx \frac{2 M N K}{4(M K + K N + M N)}$ which grows linearly with matrix dimension, tiny matrices (e.g., $4 \times 4$ or $16 \times 16$) perform very few FLOPs per element loaded, and kernel launch overheads dominate. For small matrices, GEMM is memory-bandwidth or latency bound.
-
-### Q5: After the optimization, the speedup was less than the theoretical limit. Give two reasons.
-**Answer:**
-1. **Pipeline Latency (Amdahl's Drain):** The pipeline has warm-up and drain phases: the first batch cannot be overlapped with compute because no previous batch is ready to execute, and the last batch's compute cannot overlap with a subsequent transfer.
-2. **Transfer vs. Compute Imbalance:** If transfer time ($T_{\text{copy}}$) and compute time ($T_{\text{comp}}$) are not perfectly equal, the slower stage dictates overall throughput. In our benchmark, $T_{\text{copy}} \approx 8.3\text{ ms} > T_{\text{comp}} \approx 5.5\text{ ms}$, meaning execution is lower-bounded by total PCIe transfer duration even when compute is $100\%$ hidden.
-
-### Q6: Why must the checksum of the two versions match?
-**Answer:** In parallel computing and asynchronous stream orchestration, performance optimizations must preserve algebraic and numerical correctness. Validating that the final output checksum matches to 6 decimal places (`4.198830e+09`) proves that double-buffering event synchronization (`ready_events` and `done_events`) functioned flawlessly, avoiding race conditions, data corruption, or stale buffer reads.
-
----
-
-## 9. Conclusion
+## 8. Conclusion
 
 In this experiment, comprehensive GPU timeline profiling with `torch.profiler` revealed that naive sequential processing wasted $55.40\text{ ms}$ in idle stalls and kept the GPU copy and compute engines serialized. Implementing pinned host memory, asynchronous transfers, dual CUDA streams, and double buffering achieved **$70.70\text{ ms}$ of concurrent copy-compute overlap**, reducing idle gaps by **$97.4\%$** and raising GPU utilization to **$96.1\%$**. The optimized pipeline delivered an end-to-end **1.55x speedup** ($131.6\text{ batches/s}$ vs. $84.9\text{ batches/s}$) with complete checksum determinism.
